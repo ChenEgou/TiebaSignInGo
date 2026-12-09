@@ -43,6 +43,11 @@ type Config struct {
 	// 百度返回结构变化。会包含 user_id 等信息，平时关闭。
 	LogSignResponse bool `json:"logSignResponse"`
 
+	// QuietNoop 为 true 时，如果这次运行没有新签任何吧、也没有失败
+	// （说明今天之前那次已经全签完了），就不发 Telegram 推送。
+	// 一天跑多次时用它避免重复推送；BDUSS 失效等告警不受影响，照发。
+	QuietNoop bool `json:"quietNoop"`
+
 	// FormEncoding 决定请求体里 kw= 后面的吧名怎么写。签名始终基于原始吧名，
 	// 这一项只影响请求体，不影响签名。
 	//
@@ -76,6 +81,7 @@ func defaultConfig() Config {
 		FormEncoding:     EncodeMinimal,
 		IgnoreForums:     []string{"贴吧热议"},
 		LogSignResponse:  false,
+		QuietNoop:        false,
 	}
 }
 
@@ -128,27 +134,21 @@ func applyEnv(cfg *Config) {
 	envStr("TIEBA_HTTP_TIMEOUT", &cfg.HTTPTimeout)
 	envStr("TIEBA_FORM_ENCODING", &cfg.FormEncoding)
 
-	if v := os.Getenv("TIEBA_LOG_SIGN_RESPONSE"); v != "" {
+	envBool := func(key string, dst *bool) {
+		v := os.Getenv(key)
 		switch v {
+		case "":
 		case "1", "true", "TRUE", "True":
-			cfg.LogSignResponse = true
+			*dst = true
 		case "0", "false", "FALSE", "False":
-			cfg.LogSignResponse = false
+			*dst = false
 		default:
-			logWarn("TIEBA_LOG_SIGN_RESPONSE=%q 无效，仍用 %v", v, cfg.LogSignResponse)
+			logWarn("%s=%q 无效，仍用 %v", key, v, *dst)
 		}
 	}
-
-	if v := os.Getenv("TIEBA_COMPAT_JAVA_MD5"); v != "" {
-		switch v {
-		case "1", "true", "TRUE", "True":
-			cfg.CompatJavaMD5 = true
-		case "0", "false", "FALSE", "False":
-			cfg.CompatJavaMD5 = false
-		default:
-			logWarn("TIEBA_COMPAT_JAVA_MD5=%q 无效，仍用 %v", v, cfg.CompatJavaMD5)
-		}
-	}
+	envBool("TIEBA_LOG_SIGN_RESPONSE", &cfg.LogSignResponse)
+	envBool("TIEBA_COMPAT_JAVA_MD5", &cfg.CompatJavaMD5)
+	envBool("TIEBA_QUIET_NOOP", &cfg.QuietNoop)
 }
 
 // parseDurations 把字符串时长解析成 time.Duration，非法值退回默认值，

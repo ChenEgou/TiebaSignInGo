@@ -4,15 +4,23 @@ on:
   push:
   workflow_dispatch:
   schedule:
-    # 18:17 UTC = 日本 03:17 / 北京 02:17
-    # 避开整点和 00:00 UTC 这两个 GitHub 定时任务最拥挤的时段，减少延迟和被丢弃。
-    # 贴吧按北京时间算一天，北京凌晨就开跑，就算延迟很久也不会错过当天。
-    - cron: '17 18 * * *'
+    # 每天跑 3 次，互相兜底：GitHub 定时任务会延迟甚至丢掉，只要有一次跑成当天就签上了。
+    # 贴吧按北京时间算一天。cron 只认 UTC（北京 = UTC+8）。
+    # 每次在目标时间前 10 分钟触发，再随机等 0~20 分钟，相当于目标时间 ±10 分钟。
+    - cron: '50 16 * * *'   # 北京 00:50 触发 → 约 01:00 ±10 分钟
+    - cron: '50 23 * * *'   # 北京 07:50 触发 → 约 08:00 ±10 分钟
+    - cron: '50 5 * * *'    # 北京 13:50 触发 → 约 14:00 ±10 分钟
+
+# 定时延迟大的时候两次可能挤在一起触发，让它们排队一个个来，不同时签。
+concurrency:
+  group: tiesign
+  cancel-in-progress: false
 
 jobs:
   sign:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 随机等待最多 20 分钟 + 签到本身，留足余量
+    timeout-minutes: 50
 
     steps:
       - uses: actions/checkout@v5
@@ -27,4 +35,8 @@ jobs:
           BDUSS: ${{ secrets.BDUSS }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          # 只有定时触发才随机等待、才在"没事可做"时不推送；
+          # 手动 Run workflow 或 push 触发时立即开跑，并且总会推送结果。
+          TIEBA_STARTUP_JITTER_MAX: ${{ github.event_name == 'schedule' && '20m' || '0s' }}
+          TIEBA_QUIET_NOOP: ${{ github.event_name == 'schedule' }}
         run: go run .

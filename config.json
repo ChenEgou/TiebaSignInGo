@@ -10,5 +10,6 @@
   "ignoreForums": [
     "贴吧热议"
   ],
-  "logSignResponse": false
+  "logSignResponse": false,
+  "quietNoop": false
 }

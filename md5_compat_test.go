@@ -205,6 +205,26 @@ func TestConfigEnvOverride(t *testing.T) {
 	}
 }
 
+// TestConfigQuietNoopEnv workflow 用 TIEBA_QUIET_NOOP 传 "true"/"false" 字符串控制静默。
+func TestConfigQuietNoopEnv(t *testing.T) {
+	for _, c := range []struct {
+		env  string
+		want bool
+	}{
+		{"", false},
+		{"true", true},
+		{"false", false},
+		{"乱填", false},
+	} {
+		t.Setenv("TIEBA_QUIET_NOOP", c.env)
+		cfg := defaultConfig()
+		applyEnv(&cfg)
+		if cfg.QuietNoop != c.want {
+			t.Errorf("TIEBA_QUIET_NOOP=%q -> QuietNoop=%v, want %v", c.env, cfg.QuietNoop, c.want)
+		}
+	}
+}
+
 // TestConfigInvalidValuesFallBack 非法配置必须退回默认值而不是让程序崩掉或永远睡下去。
 func TestConfigInvalidValuesFallBack(t *testing.T) {
 	c := defaultConfig()

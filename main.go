@@ -564,7 +564,11 @@ func main() {
 	if len(signedNow) > 0 {
 		logInfo("本次新签 %d 个贴吧，共获得 %d 经验", len(signedNow), totalExp(signedNow))
 	}
-	notify.send(resultText(followNum, len(success), follow, signedNow, elapsed))
+	if skipNotify(cfg.QuietNoop, len(signedNow), len(follow)) {
+		logInfo("今天的吧之前已全部签完，本次没有新签也没有失败，不发推送")
+	} else {
+		notify.send(resultText(followNum, len(success), follow, signedNow, elapsed))
+	}
 
 	// 推送发完再决定退出码，保证告警一定送得出去
 	if code := exitCode(followOK, followNum, len(success)); code != 0 {
@@ -590,6 +594,15 @@ func exitCode(followOK bool, total, ok int) int {
 		return 1
 	}
 	return 0
+}
+
+// skipNotify 决定这次是否不发结果推送。
+//
+// 一天定时跑多次，第一次签完后，后面几次什么都不用做。
+// 开了 quiet 且这次既没新签、也没失败，就不推送，免得一天收好几条一样的消息。
+// 只要有新签或者有失败，照常推送。
+func skipNotify(quiet bool, signedNew, failed int) bool {
+	return quiet && signedNew == 0 && failed == 0
 }
 
 // argAt 取第 i 个命令行参数，越界返回空串。

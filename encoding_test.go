@@ -166,3 +166,28 @@ func TestExitCode(t *testing.T) {
 		})
 	}
 }
+
+// TestSkipNotify 一天跑多次时，只有"什么都没做"的那几次才不推送。
+func TestSkipNotify(t *testing.T) {
+	cases := []struct {
+		name      string
+		quiet     bool
+		signedNew int
+		failed    int
+		want      bool
+	}{
+		{"静默开、之前已全签完", true, 0, 0, true},
+		{"静默开、这次新签了", true, 5, 0, false},
+		{"静默开、有失败", true, 0, 2, false},
+		{"静默开、新签又有失败", true, 3, 1, false},
+		{"静默关（手动运行）、已全签完", false, 0, 0, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := skipNotify(c.quiet, c.signedNew, c.failed); got != c.want {
+				t.Errorf("skipNotify(%v, %d, %d) = %v, want %v",
+					c.quiet, c.signedNew, c.failed, got, c.want)
+			}
+		})
+	}
+}
